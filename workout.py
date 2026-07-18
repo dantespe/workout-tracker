@@ -3,6 +3,8 @@ from todoist.api import TodoistAPI
 from datetime import timedelta as td
 from datetime import datetime
 import os
+import time as t
+import random
 
 API_KEY = os.environ.get("TODOIST_API_KEY")
 PROJECT_ID = os.environ.get("TODOIST_WORKOUT_PROJECT_ID")
@@ -34,17 +36,30 @@ CYCLES_TIL_BREAK = 5
 STARTING_PUSH_UPS = 20
 YEAR = 2019
 
+DONE = 0
+ADDED = 1
+AHEAD = 3
 
-def send_to_todoist(assignment, day, time=""):
+SLEEP = [0, 1, 2, 3]
+
+
+def send_to_todoist(assignment, day, time="", today=datetime(year=2019, day=4, month=1), end=datetime(year=YEAR, day=31, month=1)):
+    if today is not None and today > day:
+        return DONE
+    elif day > end:
+        return AHEAD
+
     print(day)
     date_string = "{d} at {t}".format(d=day.strftime("%m/%d/%Y"), t=time) if time else "{d}".format(d=day.strftime("%m/%d/%Y"))
     if DRY_RUN:
         print(assignment + ' on '+ date_string)
     else:
+        t.sleep(random.choice(SLEEP))
         api = TodoistAPI(API_KEY)
-        api.sync()
         api.items.add(assignment, PROJECT_ID, date_string=date_string)
         api.commit()
+
+    return ADDED
 
 def daily_assignment(day):
     assignment = "Do {number} push ups".format(number=STARTING_PUSH_UPS + 5 * day.month)
@@ -66,7 +81,8 @@ def set_workouts_for_year(day, shift=1):
             day_count = 0
 
         if rest:
-            send_to_todoist(BREAK[day_count], day)
+            if send_to_todoist(BREAK[day_count], day) == AHEAD:
+                return
 
             if day_count + 1 == len(BREAK):
                 rest = False
@@ -75,7 +91,8 @@ def set_workouts_for_year(day, shift=1):
         else:
             if day_count % len(REGIME) + 1 == len(REGIME):
                 cycles += 1
-            send_to_todoist(REGIME[day_count % len(REGIME)], day)
+            if send_to_todoist(REGIME[day_count % len(REGIME)], day) == AHEAD:
+                return
 
         day += td(days=shift)
         day_count += 1
